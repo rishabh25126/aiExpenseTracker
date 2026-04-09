@@ -60,7 +60,14 @@ export default function VoiceInput({ onTranscript, disabled }: Props) {
       setListening(false);
       if (transcriptRef.current) onTranscript(transcriptRef.current);
     };
-    rec.onerror = () => stopRec();
+    rec.onerror = (e: any) => {
+      if (e.error === 'no-speech') {
+        if (!transcriptRef.current) setTranscript("Didn't catch that. Try again.");
+      } else {
+        setTranscript(`Mic error: ${e.error}`);
+      }
+      stopRec();
+    };
 
     recognitionRef.current = rec;
     rec.start();
@@ -70,15 +77,7 @@ export default function VoiceInput({ onTranscript, disabled }: Props) {
     timeoutRef.current = setTimeout(() => rec.stop(), 30000);
   }, [onTranscript, stopRec]);
 
-  const start = useCallback(async () => {
-    // Prime mic permission before starting recognition (needed for PWA first-use)
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach(t => t.stop());
-    } catch {
-      alert('Microphone permission denied');
-      return;
-    }
+  const start = useCallback(() => {
     startRec();
   }, [startRec]);
 
@@ -99,9 +98,11 @@ export default function VoiceInput({ onTranscript, disabled }: Props) {
       {!online && (
         <p className="text-xs text-red-400">Voice input disabled — you are offline</p>
       )}
-      {transcript && (
+      {transcript ? (
         <p className="text-sm text-gray-400 text-center max-w-xs">{transcript}</p>
-      )}
+      ) : listening ? (
+        <p className="text-sm text-gray-500 text-center animate-pulse">Listening...</p>
+      ) : null}
     </div>
   );
 }
